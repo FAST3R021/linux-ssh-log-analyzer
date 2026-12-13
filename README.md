@@ -1,4 +1,5 @@
 🔐 Linux SSH Log Analyzer
+![Dashboard](screenshot.png)
 A lightweight Security Monitoring tool that detects Brute Force attacks on Linux servers by analyzing SSH logs.
 
 Built with Python + HTML + CSS + JavaScript.
