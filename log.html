@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="fa" dir="rtl">
+<html lang="en" dir="ltr">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -27,7 +27,7 @@ main { max-width: 1100px; margin: 0 auto; padding: 0 18px 30px; }
 .card.red { border-color: #ff3b3b; color: #ff3b3b; }
 .card.red h2 { color: #ff3b3b; }
 .panel { background: #04150c; border: 1px solid #14532d; border-radius: 12px; padding: 16px; margin-top: 16px; }
-.panel h3 { margin: 0 0 14px; border-right: 4px solid #00ff88; padding-right: 10px; }
+.panel h3 { margin: 0 0 14px; border-left: 4px solid #00ff88; padding-left: 10px; }
 .attacker { background: #2a0505; border: 1px solid #ff3b3b; border-radius: 12px; padding: 16px; margin-top: 16px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
 .attacker b { color: #ff3b3b; font-size: 18px; }
 .attacker span { color: #fff; }
@@ -44,10 +44,10 @@ button.danger { background: #ff3b3b; border-color: #ff3b3b; color: white; }
 .chart-labels { display: flex; gap: 18px; text-align: center; color: #9dffc8; font-size: 12px; }
 .chart-labels span { flex: 1; }
 table { width: 100%; border-collapse: collapse; }
-th, td { padding: 12px; text-align: right; border-bottom: 1px solid #14532d; }
+th, td { padding: 12px; text-align: left; border-bottom: 1px solid #14532d; }
 th { background: #06281a; color: #00ff88; }
 tr.suspicious { background: #4a0a0a !important; color: #fff; }
-tr.suspicious td:first-child { border-right: 5px solid #ff3b3b; }
+tr.suspicious td:first-child { border-left: 5px solid #ff3b3b; }
 .badge { padding: 4px 10px; border-radius: 20px; font-size: 12px; }
 .badge.success { background: #00ff88; color: #020604; }
 .badge.failed { background: #f59e0b; color: black; }
@@ -58,12 +58,11 @@ tr.suspicious td:first-child { border-right: 5px solid #ff3b3b; }
 </head>
 <body>
 
-<!-- صفحه ورود -->
 <div id="loginBox" style="position:fixed;inset:0;background:#020604;z-index:999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;">
-  <h2>ورود به داشبورد امنیت</h2>
-  <p style="color:#9dffc8;">رمز ورود: 1234</p>
+  <h2>Login to Security Dashboard</h2>
+  <p style="color:#9dffc8;">Password: 1234</p>
   <input id="pwInput" type="password" placeholder="Password">
-  <button onclick="doLogin()">ورود</button>
+  <button onclick="doLogin()">Login</button>
   <p id="loginError" style="color:#ff3b3b;"></p>
 </div>
 
@@ -73,78 +72,77 @@ tr.suspicious td:first-child { border-right: 5px solid #ff3b3b; }
 </div>
 
 <div class="header-main">
-<h1>تحلیلگر لاگ سرور لینوکس</h1>
-<p>تشخیص حمله بروت فورس به سرور لینوکس از طریق لاگ اس اس اچ</p>
+<h1>Linux Log Analyzer</h1>
+<p>Detect Brute Force attacks on Linux servers via SSH logs</p>
 </div>
 
-<!-- بنر هشدار -->
-<div id="alertBox" style="display:none;background:#ff3b3b;color:white;text-align:center;padding:12px;border-radius:10px;margin:0 18px;">⚠ حمله جدید شناسایی شد! یک آی پی مشکوک پیدا شد</div>
+<div id="alertBox" style="display:none;background:#ff3b3b;color:white;text-align:center;padding:12px;border-radius:10px;margin:0 18px;">⚠ New attack detected! Suspicious IP found</div>
 
 <main>
 
 <div class="stats">
-<div class="card"><small>کل لاگ ها</small><h2 id="totalLogs">0</h2></div>
-<div class="card"><small>ورود موفق</small><h2 id="totalSuccess">0</h2></div>
-<div class="card"><small>ورود ناموفق</small><h2 id="totalFailed">0</h2></div>
-<div class="card red"><small>حمله بروت فورس</small><h2 id="totalSuspicious">0</h2></div>
+<div class="card"><small>Total Logs</small><h2 id="totalLogs">0</h2></div>
+<div class="card"><small>Success</small><h2 id="totalSuccess">0</h2></div>
+<div class="card"><small>Failed</small><h2 id="totalFailed">0</h2></div>
+<div class="card red"><small>Brute Force</small><h2 id="totalSuspicious">0</h2></div>
 </div>
 
 <div class="attacker">
-<div><b>خطرناکترین مهاجم</b><br><span id="topAttacker">هنوز پیدا نشده</span></div>
+<div><b>Top Attacker</b><br><span id="topAttacker">Not found yet</span></div>
 <div><span id="topAttackerCount">-</span></div>
-<div><span>دلیل: تلاش بیش از حد</span></div>
+<div><span>Reason: Too many attempts</span></div>
 </div>
 
 <div class="panel">
-<h3>قانون های تشخیص حمله</h3>
+<h3>Detection Rules</h3>
 <div class="rule">
-قانون ۱: اگه یه آی پی ۳ بار یا بیشتر رمز اشتباه بزنه، مشکوک میشه<br>
-قانون ۲: اگه با کاربر روت تلاش کنه، خطرش بیشتره<br>
-قانون ۳: اگه آی پی ناشناس باشه و پشت سر هم تلاش کنه، حمله بروت فورس حساب میشه<br>
-قانون ۴: امتیاز خطر = تعداد خطا × 20 + حمله به روت 30 امتیاز اضافه
+Rule 1: If an IP fails 3+ times, it becomes suspicious<br>
+Rule 2: If it attacks root user, risk is higher<br>
+Rule 3: Unknown IP with repeated attempts = Brute Force<br>
+Rule 4: Risk Score = Failed Count x 20 + 30 if root
 </div>
 </div>
 
 <div class="panel">
-<h3>فیلتر و جستجو</h3>
+<h3>Filter & Search</h3>
 <div class="filters">
-<label>جستجو
+<label>Search
 <input id="searchInput" type="text" placeholder="IP or user">
 </label>
-<label>وضعیت
+<label>Status
 <select id="statusFilter">
-<option value="all">همه</option>
-<option value="success">موفق</option>
-<option value="failed">ناموفق</option>
-<option value="suspicious">مشکوک - بروت فورس</option>
+<option value="all">All</option>
+<option value="success">Success</option>
+<option value="failed">Failed</option>
+<option value="suspicious">Suspicious - Brute Force</option>
 </select>
 </label>
-<button id="showSuspiciousBtn" class="danger">فقط مشکوک ها</button>
-<button id="showAllBtn" class="ghost">نمایش همه</button>
+<button id="showSuspiciousBtn" class="danger">Only Suspicious</button>
+<button id="showAllBtn" class="ghost">Show All</button>
 </div>
 </div>
 
 <div class="panel">
-<h3>نمودار تعداد حملات</h3>
+<h3>Attack Chart</h3>
 <div class="chart-wrap">
 <div class="chart" id="chart"></div>
 <div class="chart-labels">
-<span>شنبه</span><span>یکشنبه</span><span>دوشنبه</span><span>سه شنبه</span><span>چهارشنبه</span>
+<span>Sat</span><span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span>
 </div>
 </div>
 <p id="totalAttacks"></p>
 </div>
 
 <div class="panel">
-<h3>جدول لاگ های اس اس اچ</h3>
+<h3>SSH Logs Table</h3>
 <div style="margin-bottom:10px;display:flex;gap:10px;flex-wrap:wrap;">
-<a href="report.txt" download><button type="button">دانلود گزارش</button></a>
-<button type="button" onclick="location.reload()">به‌روزرسانی زنده</button>
-<button type="button" class="ghost" onclick="checkLive()">چک کردن لاگ جدید</button>
+<a href="report.txt" download><button type="button">Download Report</button></a>
+<button type="button" onclick="location.reload()">Live Refresh</button>
+<button type="button" class="ghost" onclick="checkLive()">Check New Logs</button>
 </div>
 <table>
 <thead>
-<tr><th>زمان</th><th>کاربر</th><th>آی پی</th><th>کشور</th><th>امتیاز خطر</th><th>وضعیت</th><th>توضیح</th><th>اقدام</th></tr>
+<tr><th>Time</th><th>User</th><th>IP</th><th>Country</th><th>Risk</th><th>Status</th><th>Note</th><th>Action</th></tr>
 </thead>
 <tbody id="logTable"></tbody>
 </table>
@@ -154,8 +152,6 @@ tr.suspicious td:first-child { border-right: 5px solid #ff3b3b; }
 
 <script src="data.js"></script>
 <script>
-// لاگ ها از data.js میان که پایتون ساخته
-
 function detectBruteForce(list) {
   const counts = {};
   list.forEach(function(item) {
@@ -167,7 +163,7 @@ function detectBruteForce(list) {
     let newItem = { time: item.time, user: item.user, ip: item.ip, status: item.status, note: item.note, risk: item.risk || 0, country: item.country || "-" };
     if (item.status === "failed" && counts[item.ip] >= 3) {
       newItem.status = "suspicious";
-      newItem.note = item.note + " | بروت فورس شناسایی شد";
+      newItem.note = item.note + " | Brute Force Detected";
       newItem.risk = Math.min(100, counts[item.ip] * 20 + (item.user === "root" ? 30 : 0));
     }
     if (newItem.status === "suspicious" && !newItem.risk) {
@@ -184,9 +180,9 @@ const searchInput = document.getElementById("searchInput");
 const statusFilter = document.getElementById("statusFilter");
 
 function statusText(s) {
-  if (s === "success") return "موفق";
-  if (s === "failed") return "ناموفق";
-  return "بروت فورس";
+  if (s === "success") return "Success";
+  if (s === "failed") return "Failed";
+  return "Brute Force";
 }
 
 function render(list) {
@@ -196,7 +192,7 @@ function render(list) {
     if (item.status === "suspicious") tr.className = "suspicious";
     let btn = "";
     if (item.status === "suspicious") {
-      btn = "<button onclick=\"blockIP('" + item.ip + "')\" style='background:#ff3b3b;color:white;border:0;padding:6px 10px;border-radius:6px;cursor:pointer;'>مسدود کردن</button>";
+      btn = "<button onclick=\"blockIP('" + item.ip + "')\" style='background:#ff3b3b;color:white;border:0;padding:6px 10px;border-radius:6px;cursor:pointer;'>Block</button>";
     } else {
       btn = "-";
     }
@@ -231,7 +227,7 @@ function renderChart() {
     chart.appendChild(d);
   });
   const total = attacks.reduce((a, b) => a + b, 0);
-  document.getElementById("totalAttacks").textContent = "مجموع حملات این هفته: " + total;
+  document.getElementById("totalAttacks").textContent = "Total attacks this week: " + total;
 }
 
 function renderStats() {
@@ -255,7 +251,7 @@ function renderTopAttacker() {
   }
   if (topIp) {
     document.getElementById("topAttacker").textContent = topIp;
-    document.getElementById("topAttackerCount").textContent = topCount + " تلاش مشکوک";
+    document.getElementById("topAttackerCount").textContent = topCount + " suspicious attempts";
   }
 }
 
@@ -265,35 +261,33 @@ function doLogin() {
     if (ok === "true") {
       document.getElementById("loginBox").style.display = "none";
     } else {
-      document.getElementById("loginError").textContent = "رمز اشتباه است!";
+      document.getElementById("loginError").textContent = "Wrong password!";
     }
   }).catch(function() {
-    // اگه سرور پایتون بالا نبود، با رمز پیش‌فرض باز کن برای تست با فایل
     if (pw === "1234") {
       document.getElementById("loginBox").style.display = "none";
     } else {
-      document.getElementById("loginError").textContent = "رمز اشتباه است!";
+      document.getElementById("loginError").textContent = "Wrong password!";
     }
   });
 }
 
 function blockIP(ip) {
   fetch("/block?ip=" + ip).then(function() {
-    alert("آی پی مسدود شد: " + ip);
+    alert("IP Blocked: " + ip);
   }).catch(function() {
-    alert("آی پی مسدود شد (حالت آزمایشی): " + ip);
+    alert("IP Blocked (test mode): " + ip);
   });
 }
 
 function checkLive() {
   fetch("/api/logs").then(function() {
-    alert("چک شد - اگه sample.log عوض شده باشه، با رفرش میاد");
+    alert("Checked - if sample.log changed, refresh to see it");
   }).catch(function() {
-    alert("سرور پایتون بالا نیست - صفحه رو رفرش کن");
+    alert("Python server is not running - refresh page");
   });
 }
 
-// لاگ زنده - هر 10 ثانیه یه چک ساده
 setInterval(function() {
   fetch("/api/logs").catch(function(){});
 }, 10000);
