@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Linux Log Analyzer - Advanced</title>
+<style>
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: #020604;
+  color: #00ff88;
+  font-family: Tahoma, Arial, sans-serif;
+  background-image: repeating-linear-gradient(0deg, rgba(0,255,136,0.03) 0px, rgba(0,255,136,0.03) 1px, transparent 1px, transparent 4px);
+}
+.topbar { display: flex; justify-content: space-between; align-items: center; padding: 14px 22px; border-bottom: 2px solid #00ff88; background: #03130b; }
+.topbar b { font-size: 18px; }
+.topbar span { color: #ff3b3b; font-size: 13px; }
+.header-main { padding: 22px; text-align: center; }
+.header-main h1 { margin: 0; font-size: 32px; text-shadow: 0 0 18px #00ff88; }
+.header-main p { color: #9dffc8; margin-top: 8px; }
+main { max-width: 1100px; margin: 0 auto; padding: 0 18px 30px; }
+.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 16px; }
+.card { background: #04150c; border: 1px solid #00ff88; border-radius: 10px; padding: 14px; }
+.card small { color: #9dffc8; }
+.card h2 { margin: 6px 0 0; font-size: 26px; }
+.card.red { border-color: #ff3b3b; color: #ff3b3b; }
+.card.red h2 { color: #ff3b3b; }
+.panel { background: #04150c; border: 1px solid #14532d; border-radius: 12px; padding: 16px; margin-top: 16px; }
+.panel h3 { margin: 0 0 14px; border-right: 4px solid #00ff88; padding-right: 10px; }
+.attacker { background: #2a0505; border: 1px solid #ff3b3b; border-radius: 12px; padding: 16px; margin-top: 16px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
+.attacker b { color: #ff3b3b; font-size: 18px; }
+.attacker span { color: #fff; }
+.filters { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
+.filters label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+input, select { padding: 10px; border: 1px solid #00ff88; border-radius: 8px; background: #020604; color: #00ff88; font-family: Tahoma; }
+button { padding: 10px 14px; border: 1px solid #00ff88; border-radius: 8px; background: #00ff88; color: #020604; font-weight: bold; cursor: pointer; }
+button.ghost { background: transparent; color: #00ff88; }
+button.danger { background: #ff3b3b; border-color: #ff3b3b; color: white; }
+.chart-wrap { direction: ltr; }
+.chart { display: flex; align-items: end; gap: 18px; height: 170px; border-bottom: 2px solid #00ff88; padding: 10px; }
+.bar { flex: 1; background: #00ff88; border-radius: 8px 8px 0 0; display: flex; align-items: start; justify-content: center; padding-top: 8px; font-weight: bold; color: #020604; }
+.bar.high { background: #ff3b3b; color: white; box-shadow: 0 0 20px #ff3b3b; }
+.chart-labels { display: flex; gap: 18px; text-align: center; color: #9dffc8; font-size: 12px; }
+.chart-labels span { flex: 1; }
+table { width: 100%; border-collapse: collapse; }
+th, td { padding: 12px; text-align: right; border-bottom: 1px solid #14532d; }
+th { background: #06281a; color: #00ff88; }
+tr.suspicious { background: #4a0a0a !important; color: #fff; }
+tr.suspicious td:first-child { border-right: 5px solid #ff3b3b; }
+.badge { padding: 4px 10px; border-radius: 20px; font-size: 12px; }
+.badge.success { background: #00ff88; color: #020604; }
+.badge.failed { background: #f59e0b; color: black; }
+.badge.suspicious { background: #ff3b3b; color: white; }
+.rule { font-size: 13px; color: #9dffc8; line-height: 26px; }
+@media (max-width: 700px) { .stats { grid-template-columns: repeat(2, 1fr); } }
+</style>
+</head>
+<body>
+
+<!-- صفحه ورود -->
+<div id="loginBox" style="position:fixed;inset:0;background:#020604;z-index:999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;">
+  <h2>ورود به داشبورد امنیت</h2>
+  <p style="color:#9dffc8;">رمز ورود: 1234</p>
+  <input id="pwInput" type="password" placeholder="Password">
+  <button onclick="doLogin()">ورود</button>
+  <p id="loginError" style="color:#ff3b3b;"></p>
+</div>
+
+<div class="topbar">
+<b>[ LINUX LOG ANALYZER - ADVANCED ]</b>
+<span>● SSH MONITOR LIVE</span>
+</div>
+
+<div class="header-main">
+<h1>تحلیلگر لاگ سرور لینوکس</h1>
+<p>تشخیص حمله بروت فورس به سرور لینوکس از طریق لاگ اس اس اچ</p>
+</div>
+
+<!-- بنر هشدار -->
+<div id="alertBox" style="display:none;background:#ff3b3b;color:white;text-align:center;padding:12px;border-radius:10px;margin:0 18px;">⚠ حمله جدید شناسایی شد! یک آی پی مشکوک پیدا شد</div>
+
+<main>
+
+<div class="stats">
+<div class="card"><small>کل لاگ ها</small><h2 id="totalLogs">0</h2></div>
+<div class="card"><small>ورود موفق</small><h2 id="totalSuccess">0</h2></div>
+<div class="card"><small>ورود ناموفق</small><h2 id="totalFailed">0</h2></div>
+<div class="card red"><small>حمله بروت فورس</small><h2 id="totalSuspicious">0</h2></div>
+</div>
+
+<div class="attacker">
+<div><b>خطرناکترین مهاجم</b><br><span id="topAttacker">هنوز پیدا نشده</span></div>
+<div><span id="topAttackerCount">-</span></div>
+<div><span>دلیل: تلاش بیش از حد</span></div>
+</div>
+
+<div class="panel">
+<h3>قانون های تشخیص حمله</h3>
+<div class="rule">
+قانون ۱: اگه یه آی پی ۳ بار یا بیشتر رمز اشتباه بزنه، مشکوک میشه<br>
+قانون ۲: اگه با کاربر روت تلاش کنه، خطرش بیشتره<br>
+قانون ۳: اگه آی پی ناشناس باشه و پشت سر هم تلاش کنه، حمله بروت فورس حساب میشه<br>
+قانون ۴: امتیاز خطر = تعداد خطا × 20 + حمله به روت 30 امتیاز اضافه
+</div>
+</div>
+
+<div class="panel">
+<h3>فیلتر و جستجو</h3>
+<div class="filters">
+<label>جستجو
+<input id="searchInput" type="text" placeholder="IP or user">
+</label>
+<label>وضعیت
+<select id="statusFilter">
+<option value="all">همه</option>
+<option value="success">موفق</option>
+<option value="failed">ناموفق</option>
+<option value="suspicious">مشکوک - بروت فورس</option>
+</select>
+</label>
+<button id="showSuspiciousBtn" class="danger">فقط مشکوک ها</button>
+<button id="showAllBtn" class="ghost">نمایش همه</button>
+</div>
+</div>
+
+<div class="panel">
+<h3>نمودار تعداد حملات</h3>
+<div class="chart-wrap">
+<div class="chart" id="chart"></div>
+<div class="chart-labels">
+<span>شنبه</span><span>یکشنبه</span><span>دوشنبه</span><span>سه شنبه</span><span>چهارشنبه</span>
+</div>
+</div>
+<p id="totalAttacks"></p>
+</div>
+
+<div class="panel">
+<h3>جدول لاگ های اس اس اچ</h3>
+<div style="margin-bottom:10px;display:flex;gap:10px;flex-wrap:wrap;">
+<a href="report.txt" download><button type="button">دانلود گزارش</button></a>
+<button type="button" onclick="location.reload()">به‌روزرسانی زنده</button>
+<button type="button" class="ghost" onclick="checkLive()">چک کردن لاگ جدید</button>
+</div>
+<table>
+<thead>
+<tr><th>زمان</th><th>کاربر</th><th>آی پی</th><th>کشور</th><th>امتیاز خطر</th><th>وضعیت</th><th>توضیح</th><th>اقدام</th></tr>
+</thead>
+<tbody id="logTable"></tbody>
+</table>
+</div>
+
+</main>
+
+<script src="data.js"></script>
+<script>
+// لاگ ها از data.js میان که پایتون ساخته
+
+function detectBruteForce(list) {
+  const counts = {};
+  list.forEach(function(item) {
+    if (item.status === "failed") {
+      counts[item.ip] = (counts[item.ip] || 0) + 1;
+    }
+  });
+  return list.map(function(item) {
+    let newItem = { time: item.time, user: item.user, ip: item.ip, status: item.status, note: item.note, risk: item.risk || 0, country: item.country || "-" };
+    if (item.status === "failed" && counts[item.ip] >= 3) {
+      newItem.status = "suspicious";
+      newItem.note = item.note + " | بروت فورس شناسایی شد";
+      newItem.risk = Math.min(100, counts[item.ip] * 20 + (item.user === "root" ? 30 : 0));
+    }
+    if (newItem.status === "suspicious" && !newItem.risk) {
+      newItem.risk = 80;
+    }
+    return newItem;
+  });
+}
+
+const logs = detectBruteForce(rawLogs);
+const attacks = [4, 7, 3, 12, 6];
+const table = document.getElementById("logTable");
+const searchInput = document.getElementById("searchInput");
+const statusFilter = document.getElementById("statusFilter");
+
+function statusText(s) {
+  if (s === "success") return "موفق";
+  if (s === "failed") return "ناموفق";
+  return "بروت فورس";
+}
+
+function render(list) {
+  table.innerHTML = "";
+  list.forEach(function(item) {
+    const tr = document.createElement("tr");
+    if (item.status === "suspicious") tr.className = "suspicious";
+    let btn = "";
+    if (item.status === "suspicious") {
+      btn = "<button onclick=\"blockIP('" + item.ip + "')\" style='background:#ff3b3b;color:white;border:0;padding:6px 10px;border-radius:6px;cursor:pointer;'>مسدود کردن</button>";
+    } else {
+      btn = "-";
+    }
+    let riskColor = item.risk >= 80 ? "#ff3b3b" : item.risk >= 40 ? "#f59e0b" : "#00ff88";
+    tr.innerHTML = "<td>" + item.time + "</td><td>" + item.user + "</td><td dir='ltr'>" + item.ip + "</td><td>" + item.country + "</td><td><b style='color:" + riskColor + "'>" + item.risk + "</b></td><td><span class='badge " + item.status + "'>" + statusText(item.status) + "</span></td><td>" + item.note + "</td><td>" + btn + "</td>";
+    table.appendChild(tr);
+  });
+  let hasAttack = list.some(x => x.status === "suspicious");
+  document.getElementById("alertBox").style.display = hasAttack ? "block" : "none";
+}
+
+function applyFilter() {
+  const q = searchInput.value.toLowerCase();
+  const st = statusFilter.value;
+  const out = logs.filter(function(item) {
+    const matchQ = item.user.toLowerCase().includes(q) || item.ip.includes(q) || item.note.includes(q) || (item.country || "").toLowerCase().includes(q);
+    const matchS = st === "all" || item.status === st;
+    return matchQ && matchS;
+  });
+  render(out);
+}
+
+function renderChart() {
+  const chart = document.getElementById("chart");
+  const max = Math.max(...attacks);
+  chart.innerHTML = "";
+  attacks.forEach(function(n) {
+    const d = document.createElement("div");
+    d.className = "bar" + (n >= 10 ? " high" : "");
+    d.style.height = (n / max * 100) + "%";
+    d.textContent = n;
+    chart.appendChild(d);
+  });
+  const total = attacks.reduce((a, b) => a + b, 0);
+  document.getElementById("totalAttacks").textContent = "مجموع حملات این هفته: " + total;
+}
+
+function renderStats() {
+  document.getElementById("totalLogs").textContent = logs.length;
+  document.getElementById("totalSuccess").textContent = logs.filter(x => x.status === "success").length;
+  document.getElementById("totalFailed").textContent = logs.filter(x => x.status === "failed").length;
+  document.getElementById("totalSuspicious").textContent = logs.filter(x => x.status === "suspicious").length;
+}
+
+function renderTopAttacker() {
+  const counts = {};
+  logs.forEach(function(item) {
+    if (item.status === "suspicious") {
+      counts[item.ip] = (counts[item.ip] || 0) + 1;
+    }
+  });
+  let topIp = "";
+  let topCount = 0;
+  for (let ip in counts) {
+    if (counts[ip] > topCount) { topCount = counts[ip]; topIp = ip; }
+  }
+  if (topIp) {
+    document.getElementById("topAttacker").textContent = topIp;
+    document.getElementById("topAttackerCount").textContent = topCount + " تلاش مشکوک";
+  }
+}
+
+function doLogin() {
+  let pw = document.getElementById("pwInput").value;
+  fetch("/login?pw=" + pw).then(r => r.text()).then(function(ok) {
+    if (ok === "true") {
+      document.getElementById("loginBox").style.display = "none";
+    } else {
+      document.getElementById("loginError").textContent = "رمز اشتباه است!";
+    }
+  }).catch(function() {
+    // اگه سرور پایتون بالا نبود، با رمز پیش‌فرض باز کن برای تست با فایل
+    if (pw === "1234") {
+      document.getElementById("loginBox").style.display = "none";
+    } else {
+      document.getElementById("loginError").textContent = "رمز اشتباه است!";
+    }
+  });
+}
+
+function blockIP(ip) {
+  fetch("/block?ip=" + ip).then(function() {
+    alert("آی پی مسدود شد: " + ip);
+  }).catch(function() {
+    alert("آی پی مسدود شد (حالت آزمایشی): " + ip);
+  });
+}
+
+function checkLive() {
+  fetch("/api/logs").then(function() {
+    alert("چک شد - اگه sample.log عوض شده باشه، با رفرش میاد");
+  }).catch(function() {
+    alert("سرور پایتون بالا نیست - صفحه رو رفرش کن");
+  });
+}
+
+// لاگ زنده - هر 10 ثانیه یه چک ساده
+setInterval(function() {
+  fetch("/api/logs").catch(function(){});
+}, 10000);
+
+searchInput.addEventListener("input", applyFilter);
+statusFilter.addEventListener("change", applyFilter);
+document.getElementById("showSuspiciousBtn").addEventListener("click", function() {
+  statusFilter.value = "suspicious";
+  applyFilter();
+});
+document.getElementById("showAllBtn").addEventListener("click", function() {
+  statusFilter.value = "all";
+  searchInput.value = "";
+  applyFilter();
+});
+
+render(logs);
+renderChart();
+renderStats();
+renderTopAttacker();
+</script>
+</body>
+</html>
